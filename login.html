@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | taskFlow</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<style>
+    body {
+        background: green;
+        font-family: Arial, sans-serif;
+    }
+
+    .password-wrapper {
+        position: relative;
+    }
+
+    .toggle-password {
+        position: absolute;
+        right: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        cursor: pointer;
+        font-size: 18px;
+        user-select: none;
+    }
+</style>
+
+<div class="container">
+    <h2>Welcome Back</h2>
+
+    <div class="form-group">
+        <label>Username</label>
+        <input type="text" id="username" placeholder="Enter username">
+    </div>
+
+    <div class="form-group password-wrapper">
+        <label>Password</label>
+        <input type="password" id="password" placeholder="Enter password">
+        <span class="toggle-password" onclick="togglePassword('password', this)">👁️</span>
+    </div>
+
+    <button class="btn" onclick="loginUser()">Login</button>
+
+    <p class="link">
+        Don’t have an account? <a href="index.html">Register</a>
+    </p>
+</div>
+
+<script>
+/* -----------------------------------------
+   DEVICE ID (ONE PER DEVICE)
+----------------------------------------- */
+function getDeviceId() {
+    let deviceId = localStorage.getItem("device_id");
+    if (!deviceId) {
+        deviceId = "DEV-" + Math.random().toString(36).substring(2) + Date.now();
+        localStorage.setItem("device_id", deviceId);
+    }
+    return deviceId;
+}
+
+/* -----------------------------------------
+   TOGGLE PASSWORD VISIBILITY
+----------------------------------------- */
+function togglePassword(inputId, icon) {
+    const input = document.getElementById(inputId);
+    if (input.type === "password") {
+        input.type = "text";
+        icon.textContent = "🙈";
+    } else {
+        input.type = "password";
+        icon.textContent = "👁️";
+    }
+}
+
+/* -----------------------------------------
+   LOGIN USER (1 ACCOUNT PER DEVICE)
+----------------------------------------- */
+function loginUser() {
+    const username = document.getElementById("username").value.trim();
+    const password = document.getElementById("password").value.trim();
+    const deviceId = getDeviceId();
+
+    if (username === "" || password === "") {
+        alert("Please enter username and password.");
+        return;
+    }
+
+    /* ===== ADMIN LOGIN (NOT RESTRICTED) ===== */
+    if (username.toLowerCase() === "nicky fwesh" && password === "085208") {
+        localStorage.setItem("loggedInUser", username);
+        localStorage.setItem("userRole", "admin");
+        alert("Admin login successful!");
+        window.location.href = "dashboard.html";
+        return;
+    }
+
+    /* ===== NORMAL USER LOGIN ===== */
+    const userKey = "user_" + username;
+    const user = JSON.parse(localStorage.getItem(userKey));
+
+    if (!user) {
+        alert("Account not found.");
+        return;
+    }
+
+    if (user.password !== password) {
+        alert("Incorrect password.");
+        return;
+    }
+
+    /* -----------------------------------------
+       ONE ACCOUNT PER DEVICE CHECK
+    ----------------------------------------- */
+    const lockedAccount = localStorage.getItem("device_locked_user");
+
+    if (lockedAccount && lockedAccount !== username) {
+        alert("This device is already linked to another account.");
+        return;
+    }
+
+    // Lock device to this account
+    localStorage.setItem("device_locked_user", username);
+
+    // Save session
+    localStorage.setItem("loggedInUser", username);
+    localStorage.setItem("userRole", "user");
+
+    alert("Login successful!");
+    window.location.href = "dashboard.html";
+}
+</script>
+
+</body>
+</html>

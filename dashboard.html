@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard | taskFlow</title>
+    <link rel="stylesheet" href="style.css">
+
+    <style>
+        body {
+            background: green;
+        }
+
+.logo-box {
+    position: absolute;
+    top: 15px;
+    left: 15px;
+    width: 60px;
+    height: 60px;
+    padding: 0;
+    border-radius: 50%;
+    overflow: hidden; /* important */
+}
+
+.logo-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover; /* keeps image nicely centered */
+    display: block;
+    border-radius: 50%;
+}
+    </style>
+</head>
+<body>
+
+<div class="logo-box">
+    <img src="logo.png" alt="cashflow Logo">
+</div>
+
+<div class="dash-container">
+
+    <h2 class="page-title">Dashboard</h2>
+
+    <p id="welcomeText" style="font-size: 18px; text-align:center; margin-top:-10px;"></p>
+
+    <!-- Balance Boxes -->
+    <div class="balance-wrapper">
+        <div class="balance-card">
+            <h4>Main Balance</h4>
+            <p id="mainBalance">₦0</p>
+        </div>
+
+        <div class="balance-card">
+            <h4>Referral Balance</h4>
+            <p id="refBalance">₦0</p>
+        </div>
+    </div>
+
+    <button class="btn" onclick="logout()">Logout</button>
+
+    <!-- ADMIN BUTTONS -->
+    <div class="adminOnly" style="display:none; margin-top:20px; text-align:center;">
+        <a href="approval.html" class="btn">All Users</a>
+        <a href="withdrawals.html" class="btn">Withdrawals</a>
+    </div>
+
+    <h2 style="margin-top: 30px; text-align:center;">Recent Transactions</h2>
+
+    <div id="transactionsList" style="width: 90%; margin: auto; margin-top: 10px;"></div>
+
+</div>
+
+<!-- BOTTOM NAVIGATION -->
+<div class="bottom-nav">
+    <a href="dashboard.html" class="nav-item active">
+        <span class="nav-icon">🏠</span>
+        <span class="nav-text">Home</span>
+    </a>
+
+    <a href="tasks.html" class="nav-item">
+        <span class="nav-icon">📋</span>
+        <span class="nav-text">Tasks</span>
+    </a>
+
+    <a href="refer.html" class="nav-item">
+        <span class="nav-icon">👥</span>
+        <span class="nav-text">Refer</span>
+    </a>
+
+    <a href="withdraw.html" class="nav-item">
+        <span class="nav-icon">💰</span>
+        <span class="nav-text">Withdraw</span>
+    </a>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+
+    let username = localStorage.getItem("loggedInUser");
+    let userRole = localStorage.getItem("userRole");
+
+    if (!username) {
+        alert("You must log in first.");
+        window.location.href = "login.html";
+        return;
+    }
+
+    document.getElementById("welcomeText").innerText = "Welcome, " + username;
+
+    let userData = JSON.parse(localStorage.getItem("user_" + username) || "{}");
+
+    document.getElementById("mainBalance").innerText = "₦" + (userData.balance || 0);
+    document.getElementById("refBalance").innerText = "₦" + (userData.refBalance || 0);
+
+    if (userRole === "admin") {
+        document.querySelector(".adminOnly").style.display = "block";
+    }
+
+    loadTransactions();
+});
+
+/* Load all transactions (withdrawals + tasks) */
+function loadTransactions() {
+    let username = localStorage.getItem("loggedInUser");
+
+    // 1. Task transactions
+    let taskTransactions = JSON.parse(localStorage.getItem("transactions_" + username) || "[]");
+
+    // 2. Withdrawals
+    let withdrawalTransactions = JSON.parse(localStorage.getItem("withdrawals_" + username) || "[]");
+
+    // Combine all transactions
+    let transactions = taskTransactions.concat(withdrawalTransactions);
+
+    // Sort by date descending (most recent first)
+    transactions.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    let container = document.getElementById("transactionsList");
+    container.innerHTML = "";
+
+    if (transactions.length === 0) {
+        container.innerHTML = "<p style='text-align:center; color:gray;'>No transactions yet.</p>";
+        return;
+    }
+
+    transactions.forEach(tx => {
+        let div = document.createElement("div");
+        div.style = `
+            background: white;
+            padding:12px;
+            border-radius:10px;
+            margin-bottom:10px;
+            box-shadow:0 1px 4px rgba(0,0,0,0.1);
+        `;
+
+        // Determine status color
+        let statusColor = "orange";
+        if (tx.status === "Approved" || tx.status === "Completed") statusColor = "green";
+        else if (tx.status === "Rejected" || tx.status === "Failed") statusColor = "red";
+
+        // Show type, task title, reward, status
+        div.innerHTML = `
+            <strong>${tx.type || "Transaction"}</strong><br>
+            ${tx.title ? `<div><strong>Task:</strong> ${tx.title}</div>` : ""}
+            ${tx.reward ? `<div><strong>Reward:</strong> ₦${tx.reward}</div>` : ""}
+            <span style="color:${statusColor};">Status: ${tx.status}</span>
+        `;
+
+        container.appendChild(div);
+    });
+}
+
+function logout() {
+    localStorage.removeItem("loggedInUser");
+    localStorage.removeItem("userRole");
+    window.location.href = "login.html";
+}
+</script>
+
+</body>
+</html>

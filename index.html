@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register | taskFlow</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<style>
+    body {
+        background: green;
+        font-family: Arial, sans-serif;
+    }
+
+    .password-wrapper {
+        position: relative;
+    }
+
+    .toggle-password {
+        position: absolute;
+        right: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        cursor: pointer;
+        font-size: 18px;
+        user-select: none;
+    }
+</style>
+
+<div class="container">
+    <h2>Create Account</h2>
+
+    <div class="form-group">
+        <label>Username</label>
+        <input type="text" id="username" placeholder="Minimum 3 characters">
+    </div>
+
+    <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="email" placeholder="Enter email">
+    </div>
+
+    <div class="form-group">
+        <label>Referral Code</label>
+        <input type="text" id="referral" placeholder="Optional">
+    </div>
+
+    <div class="form-group password-wrapper">
+        <label>Password</label>
+        <input type="password" id="password" placeholder="Minimum 6 characters">
+        <span class="toggle-password" onclick="togglePassword('password', this)">👁️</span>
+    </div>
+
+    <div class="form-group password-wrapper">
+        <label>Confirm Password</label>
+        <input type="password" id="confirmPassword" placeholder="Confirm password">
+        <span class="toggle-password" onclick="togglePassword('confirmPassword', this)">👁️</span>
+    </div>
+
+    <button class="btn" onclick="registerUser()">Register</button>
+
+    <p class="link">
+        Already have an account? <a href="login.html">Login</a>
+    </p>
+</div>
+
+<script>
+/* -----------------------------------------
+   DEVICE ID (ONE PER DEVICE)
+----------------------------------------- */
+function getDeviceId() {
+    let deviceId = localStorage.getItem("device_id");
+    if (!deviceId) {
+        deviceId = "DEV-" + Math.random().toString(36).substring(2) + Date.now();
+        localStorage.setItem("device_id", deviceId);
+    }
+    return deviceId;
+}
+
+/* -----------------------------------------
+   AUTO-FILL REFERRAL FROM ?ref=
+----------------------------------------- */
+document.addEventListener("DOMContentLoaded", () => {
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get("ref");
+    if (ref) document.getElementById("referral").value = ref;
+});
+
+/* -----------------------------------------
+   EMAIL VALIDATION
+----------------------------------------- */
+function isValidEmail(email) {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailRegex.test(email);
+}
+
+/* -----------------------------------------
+   TOGGLE PASSWORD VISIBILITY
+----------------------------------------- */
+function togglePassword(inputId, icon) {
+    const input = document.getElementById(inputId);
+    if (input.type === "password") {
+        input.type = "text";
+        icon.textContent = "🙈";
+    } else {
+        input.type = "password";
+        icon.textContent = "👁️";
+    }
+}
+
+/* -----------------------------------------
+   UNIQUE REFERRAL CODE GENERATOR
+----------------------------------------- */
+function generateReferralCode(username) {
+    const rand = Math.floor(100000 + Math.random() * 900000);
+    return "TW-" + username.slice(0,3).toUpperCase() + "-" + rand;
+}
+
+/* -----------------------------------------
+   REGISTER USER (1 ACCOUNT PER DEVICE)
+----------------------------------------- */
+function registerUser() {
+    const deviceId = getDeviceId();
+
+    // 🔒 Block if device already registered an account
+    const lockedAccount = localStorage.getItem("device_locked_user");
+    if (lockedAccount) {
+        alert("Only one account can be created on this device.");
+        return;
+    }
+
+    let username = document.getElementById("username").value.trim();
+    let email = document.getElementById("email").value.trim();
+    let pass = document.getElementById("password").value;
+    let confirmPass = document.getElementById("confirmPassword").value;
+    let referral = document.getElementById("referral").value.trim();
+
+    if (!username || !email || !pass || !confirmPass) {
+        alert("All fields except referral are required.");
+        return;
+    }
+
+    if (username.length < 3) {
+        alert("Username must be at least 3 characters long.");
+        return;
+    }
+
+    if (!isValidEmail(email)) {
+        alert("Please enter a valid email address.");
+        return;
+    }
+
+    if (pass.length < 6) {
+        alert("Password must be at least 6 characters long.");
+        return;
+    }
+
+    if (pass !== confirmPass) {
+        alert("Passwords do not match.");
+        return;
+    }
+
+    if (localStorage.getItem("user_" + username)) {
+        alert("Username already exists.");
+        return;
+    }
+
+    const referralCode = generateReferralCode(username);
+
+    const userData = {
+        username,
+        email,
+        password: pass,
+        balance: 0,
+        refBalance: 0,
+        referralCode,
+        referredBy: referral || null,
+        deviceId
+    };
+
+    localStorage.setItem("user_" + username, JSON.stringify(userData));
+
+    // 🔒 Lock device permanently to this account
+    localStorage.setItem("device_locked_user", username);
+
+    /* -----------------------------------------
+       REFERRAL BONUS
+    ----------------------------------------- */
+    if (referral) {
+        let allUsers = Object.keys(localStorage).filter(k => k.startsWith("user_"));
+        let refUserKey = allUsers.find(k => {
+            let u = JSON.parse(localStorage.getItem(k));
+            return u.referralCode === referral;
+        });
+
+        if (refUserKey) {
+            let refUser = JSON.parse(localStorage.getItem(refUserKey));
+            refUser.refBalance = (refUser.refBalance || 0) + 50;
+            localStorage.setItem(refUserKey, JSON.stringify(refUser));
+
+            let txKey = "transactions_" + refUser.username;
+            let txList = JSON.parse(localStorage.getItem(txKey) || "[]");
+
+            txList.unshift({
+                type: "Referral Bonus",
+                amount: 50,
+                status: "Approved"
+            });
+
+            localStorage.setItem(txKey, JSON.stringify(txList));
+        }
+    }
+
+    alert("Account created successfully!");
+    window.location.href = "login.html";
+}
+</script>
+
+</body>
+</html>
